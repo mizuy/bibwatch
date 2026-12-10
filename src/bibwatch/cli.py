@@ -71,6 +71,19 @@ def main(argv: list[str] | None = None) -> int:
     p_notify.add_argument("--dry-run", action="store_true", help="Count what would be posted; send and record nothing")
     p_notify.add_argument("--max", type=int, default=30, help="Most papers per run; the rest are recorded as skipped")
 
+    p_bl = sub.add_parser("backlog", help="One important unchecked paper from the past year per day (Discord)")
+    bl_sub = p_bl.add_subparsers(dest="backlog_cmd", required=True)
+    p_bl_next = bl_sub.add_parser("next", help="Show the pending pick, or pick a new one (prints JSON)")
+    p_bl_next.add_argument("--dry-run", action="store_true", help="Show the top candidate; store nothing")
+    p_bl_tr = bl_sub.add_parser("translate", help="Set the Japanese abstract of a backlog pick")
+    p_bl_tr.add_argument("paper_id")
+    p_bl_tr.add_argument("--ja-file", type=Path, default=None)
+    bl_sub.add_parser("post", help="Post the pending pick to Discord (BIBWATCH_DISCORD_WEBHOOK)")
+    p_bl_skip = bl_sub.add_parser("skip", help="Mark papers (pmid or paper id) as already checked")
+    p_bl_skip.add_argument("keys", nargs="+")
+    p_bl_list = bl_sub.add_parser("list", help="Show backlog history")
+    p_bl_list.add_argument("--pool", action="store_true", help="Show the top 20 candidates instead (network)")
+
     sub.add_parser("doctor", help="Validate data dir and RSS output")
 
     args = parser.parse_args(argv)
@@ -160,6 +173,51 @@ def main(argv: list[str] | None = None) -> int:
             result = notify_discord(data, dry_run=args.dry_run, max_papers=args.max)
             print(f"notify: {result.message} (sent {result.sent}, skipped {result.skipped}, baseline {result.baseline})")
             return 0
+
+        if args.command == "backlog":
+            import json
+
+            from bibwatch import backlog as bl
+
+            if args.backlog_cmd == "next":
+                res = bl.pick_next(data, dry_run=args.dry_run)
+                if res.paper is None:
+                    print("backlog: no candidates", file=sys.stderr)
+                    return 0
+                out = {
+                    "id": res.paper.id,
+                    "title": res.paper.title,
+                    "journal": res.paper.journal.name,
+                    "abstract": res.paper.abstract.original,
+                    "ja": res.paper.abstract.ja,
+                    "needs_translation": bool(res.paper.abstract.original and not res.paper.abstract.ja),
+                    "reasons": (res.record or {}).get("reasons"),
+                    "score": (res.record or {}).get("score"),
+                    "pool_left": res.pool_left,
+                    "reused_pending": res.reused,
+                }
+                json.dump(out, sys.stdout, ensure_ascii=False, indent=2)
+                sys.stdout.write("\n")
+                return 0
+            if args.backlog_cmd == "translate":
+                ja = args.ja_file.read_text(encoding="utf-8") if args.ja_file else sys.stdin.read()
+                print(bl.set_translation(data, args.paper_id, ja).id)
+                return 0
+            if args.backlog_cmd == "post":
+                print(f"backlog: {bl.post_pick(data)}")
+                return 0
+            if args.backlog_cmd == "skip":
+                for pid in bl.skip(data, args.keys):
+                    print(f"skipped {pid}")
+                return 0
+            if args.backlog_cmd == "list":
+                if args.pool:
+                    for c in bl.build_pool(data)[:20]:
+                        print(f"{c.score:6.2f}\t{c.pmid}\t{c.journal[:30]}\t{c.title[:70]}\t{' · '.join(c.reasons)}")
+                    return 0
+                for pid, rec in bl.latest_status(data).items():
+                    print(f"{rec.get('ts', '')[:10]}\t{rec.get('status')}\t{pid}")
+                return 0
 
         if args.command == "doctor":
             issues = run_doctor(data, feed_root=args.feed_root)
