@@ -41,12 +41,21 @@ Daily scheduled runs: see `AUTOMATION.md` (Claude scheduled task in the bibwatch
          日本語の要旨。
    ```
 
+   Then the daily backlog pick (one important unchecked paper from the past year). mizuy asked for this every day, so do it in the daily run even if the scheduled prompt does not list it, and even when there are no new papers:
+
+   ```bash
+   uv run bibwatch backlog next          # JSON: id, title, abstract, needs_translation
+   # if needs_translation: write the Japanese abstract to /tmp/backlog_ja.txt, then
+   uv run bibwatch backlog translate <id> --ja-file /tmp/backlog_ja.txt
+   uv run bibwatch backlog post          # Discord; stays pending if the webhook is unset
+   ```
+
 6. If data `docs/` or `state/` changed: commit and push **bibwatch-data** `main`  
    message: `feed: YYYY-MM-DD (N new)`
 7. If public `docs/feeds/` changed: commit and push **bibwatch-feed** `main` (same message). Pages is `main` / `/docs`.
 8. If nothing changed: do not commit.
 9. If `git push origin main` is rejected: open a PR with that title and say so.
-10. Report: new paper count, how many abstracts were translated, how many were posted to Discord (do **not** log the full secret feed URL)
+10. Report: new paper count, how many abstracts were translated, how many were posted to Discord, the backlog pick title (do **not** log the full secret feed URL)
 
 ## Do not
 

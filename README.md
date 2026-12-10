@@ -82,7 +82,7 @@ watch 名は RSS アイテムに出しません。`journals.yaml` がある場�
 要旨訳はエージェントが行うので、定期実行は claude.ai の bibwatch プロジェクトの定期実行（毎日 06:43 JST）。GitHub Actions だけでは足りない。
 
 - クラウド環境 `bibwatch`（PubMed・arXiv・OpenAlex・Discord を通す）
-- 実行: `bibwatch run` → 新規要旨を日本語訳 → `translate apply` → `publish` → `notify`（Discord）
+- 実行: `bibwatch run` → 新規要旨を日本語訳 → `translate apply` → `publish` → `notify`（Discord）→ `backlog next/post`（過去1年のおすすめ 1 本）
 - push: 変更があれば **両 repo の `main`**（Pages は feed の `main` / `/docs`）
 
 手順とプロンプト: [`AUTOMATION.md`](AUTOMATION.md)。Skill: `skills/bibwatch-run/SKILL.md`

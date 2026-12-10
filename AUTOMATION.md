@@ -36,13 +36,14 @@ Steps (run bibwatch from the bibwatch checkout so the latest main is used):
 2. $BW doctor, then $BW run --site-base https://mizuy.github.io/bibwatch-feed
 3. $BW translate list --json. Translate each missing abstract into Japanese yourself (medical tone). Never translate titles. Never use DeepL or any translation API. Write /tmp/translations.yaml (translations: - id: … ja: |) and run $BW translate apply /tmp/translations.yaml, then $BW publish --site-base https://mizuy.github.io/bibwatch-feed
 4. $BW notify  (posts unsent papers to Discord via BIBWATCH_DISCORD_WEBHOOK and records them in state/notified.jsonl). Never print, log or commit the webhook URL. If the variable is missing, the command posts nothing; say so in the summary.
+4b. Backlog pick (one important paper from the past year the user has not seen): $BW backlog next. If it prints JSON with needs_translation true, translate its abstract into Japanese yourself (same rules), write it to /tmp/backlog_ja.txt and run $BW backlog translate <id> --ja-file /tmp/backlog_ja.txt. Then $BW backlog post. If the backlog command does not exist yet, skip this step and say so.
 5. If nothing changed in bibwatch-data (docs/, state/) or bibwatch-feed (docs/feeds/), stop. No empty commits.
 6. Otherwise commit and push directly to origin main in each changed repo:
    bibwatch-data: git add docs state && git commit -m "feed: YYYY-MM-DD (N new)" && git push origin HEAD:main
    bibwatch-feed: git add docs && git commit -m "feed: YYYY-MM-DD (N new)" && git push origin HEAD:main
    Do not put watch or theme names in commit messages. If a push to main is refused, push a claude/ branch, open a PR with the same title, and say so.
 7. If a network request is refused by the proxy, name the host in the summary.
-8. Summary (short, Japanese): new papers, abstracts translated, papers posted to Discord, whether main was updated.
+8. Summary (short, Japanese): new papers, abstracts translated, papers posted to Discord, the backlog pick title, whether main was updated.
 ```
 
 ## Discord 通知
@@ -57,6 +58,19 @@ Steps (run bibwatch from the bibwatch checkout so the latest main is used):
 - `--dry-run` で件数だけ確認できる
 
 Webhook の作り方: Discord のサーバーでチャンネルの「設定 → 連携サービス → ウェブフック → 新しいウェブフック」→「ウェブフック URL をコピー」。その URL を Claude の `bibwatch` 環境の環境変数 `BIBWATCH_DISCORD_WEBHOOK` に入れる。repo・PR・ログには書かない。
+
+## 過去1年のおすすめ（`bibwatch backlog`）
+
+毎朝、新着とは別に「過去1年の未チェック論文のうち重要そうなもの」を 1 本 Discord に送る。
+
+- 候補: `feeds.yaml` に出てくる watch の PubMed 検索を過去 365 日（出版日）で引き直したもの。日々の新着取得（retmax 付き）より広い。著者 watch（`w-authors`）は除く
+- 除外: 新着として Discord に送った論文（`notified.jsonl` の `sent`）、ここで紹介済み・スキップ済みの論文、Letter・Comment・Editorial・Erratum など。Major GI だけに当たる論文は、タイトルに消化管の語がないもの（肥満薬や白血病の試験など）を除く
+- 重要度: 雑誌 IF（`journals.yaml`・`journals/major.yaml`）、論文種別（RCT・ガイドライン・メタ解析など）、OpenAlex の被引用数、テーマ watch に当たるか。理由は Discord カードの下に出る
+- 記録: `state/backlog.jsonl`（picked → sent / skipped）と `state/backlog/<id>.yaml`（論文と訳）。同じ論文は二度出ない
+- Webhook が無い日は送らずに pending のまま残し、翌日それを送る
+- 読んだことのある論文を外す: `bibwatch backlog skip <PMID>…`
+- 候補の上位を見る: `bibwatch backlog list --pool`。履歴: `bibwatch backlog list`
+- 設定（任意）: `bibwatch-data/backlog.yaml` に `days`・`watches`・`exclude_watches`
 
 ## 動作確認
 
