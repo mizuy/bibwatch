@@ -1,6 +1,6 @@
 # Bibwatch
 
-研究テーマを watch し、新着論文を enrich（雑誌・所属・国）→ abstract 訳 → **RSS** で配信する CLI。
+研究テーマを watch し、新着論文を enrich（雑誌・所属・国）→ abstract 訳 → **RSS** で配信し、**Discord** にも新着を投稿する CLI（`bibwatch notify`、[AUTOMATION.md](AUTOMATION.md#discord-通知)）。
 
 **Bibliome とは完全独立。** ロジックはこの public repo、設定は private **`bibwatch-data`**、RSS は public **`bibwatch-feed`**。
 

@@ -47,6 +47,7 @@ Secrets の `BIBWATCH_FEED_TOKEN` は、この Environment か Automation の Ru
 |------|------|------|
 | `BIBWATCH_FEED_TOKEN` | **必須** | `state/feed-token` と同じ UUID。gitignore のため clone には入らない。未設定だと新しい UUID が作られ、購読 URL が壊れる |
 | `NCBI_API_KEY` | 任意 | PubMed レート制限緩和 |
+| `BIBWATCH_DISCORD_WEBHOOK` | 任意 | 新着を Discord に投稿する Webhook URL。未設定なら投稿しない（未送信分は次回に回る） |
 
 `DEEPL_API_KEY` は不要。
 
@@ -85,14 +86,29 @@ Steps:
            ...
    then: uv run bibwatch translate apply /tmp/translations.yaml
    then: uv run bibwatch publish --site-base https://mizuy.github.io/bibwatch-feed
+   then: uv run bibwatch notify
+   (posts papers not yet notified to Discord and records them in state/notified.jsonl; never print the webhook URL)
 7. If nothing changed in bibwatch-data (docs/ or state/) and nothing changed in bibwatch-feed (docs/feeds/), stop. No empty commit, no PR.
 8. If feed/state files changed: commit and push **directly to origin/main** on each repo that changed. Pages only serves bibwatch-feed main /docs.
    - bibwatch-data: git add docs state && git commit -m "feed: YYYY-MM-DD (N new)" && git push origin main
    - bibwatch-feed: git add docs/feeds && git commit -m "feed: YYYY-MM-DD (N new)" && git push origin main
    Do not put watch names, theme names, or the feed token in commit messages or the run summary.
 9. If push to main is rejected, open a PR with the same commit message as the title and say so in the summary.
-10. Summary: new paper count, abstracts translated, whether main was updated. Do not print the full secret feed URL.
+10. Summary: new paper count, abstracts translated, papers posted to Discord, whether main was updated. Do not print the full secret feed URL.
 ```
+
+## Discord 通知
+
+`bibwatch notify` は、どの feed にも載っていてまだ送っていない論文を Discord に投稿する。
+
+- 1 回の実行で見出し 1 件 + 論文ごとのカード（タイトル・雑誌・著者・日本語要旨・PubMed / DOI リンク・載っている feed 名）。優先誌は ⭐ 付きで先頭
+- 送った論文は `bibwatch-data/state/notified.jsonl` に記録し、二度送らない。翌朝の `git add docs state` でそのまま commit される
+- 1 回 30 件まで（`--max`）。超えた分は送らずに記録だけして、RSS を見るよう案内する
+- `notified.jsonl` が無い初回は、今ある論文を記録するだけで何も送らない
+- `BIBWATCH_DISCORD_WEBHOOK` が無いときは何もしない。未送信分は設定後の次回にまとめて送る
+- `--dry-run` で件数だけ確認できる
+
+Webhook の作り方: Discord のサーバーでチャンネルの「設定 → 連携サービス → ウェブフック → 新しいウェブフック」→「ウェブフック URL をコピー」。その URL を Automation の Runtime Secret `BIBWATCH_DISCORD_WEBHOOK` に入れる。
 
 ## 動作確認
 
