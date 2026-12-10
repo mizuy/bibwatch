@@ -62,6 +62,14 @@ def feed_token(root: Path) -> str:
     token_file = state_dir(root) / "feed-token"
     if token_file.is_file():
         return token_file.read_text(encoding="utf-8").strip()
+    # The token is already public (it is the folder name in bibwatch-feed), so reuse it from there.
+    for feed_root in (resolve_feed_root(None), root.parent / "bibwatch-feed"):
+        if feed_root is None:
+            continue
+        feeds = feed_root / "docs" / "feeds"
+        dirs = [d.name for d in feeds.iterdir() if d.is_dir()] if feeds.is_dir() else []
+        if len(dirs) == 1:
+            return dirs[0]
     raise FileNotFoundError(
         f"Feed token not found. Set {ENV_FEED_TOKEN} or create {token_file} "
         "(run `bibwatch init` to generate one)."

@@ -1,13 +1,13 @@
 ---
 name: bibwatch-run
 description: >-
-  Run bibwatch poll/ingest/RSS publish on bibwatch-data. Use with Cursor Automation
-  cron or manual ingest of new literature feeds.
+  Run bibwatch poll/ingest/RSS publish on bibwatch-data. Use with the daily Claude
+  scheduled task or manual ingest of new literature feeds.
 ---
 
 # Bibwatch run
 
-Daily scheduled runs: see `AUTOMATION.md`. On the Automation form, do not leave Repository as No repository — select the three GitHub repos.
+Daily scheduled runs: see `AUTOMATION.md` (Claude scheduled task in the bibwatch project, `bibwatch` cloud environment).
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ Daily scheduled runs: see `AUTOMATION.md`. On the Automation form, do not leave 
 2. `watches/*.yaml` configured
 3. Optional `feeds.yaml` — named RSS files (default: `all.xml` + `priority.xml`)
 4. Optional `journals.yaml` / `journals/*.yaml` — listed journals go to `priority.xml` and sort first in `all.xml`
-5. Secrets: optional `BIBWATCH_DISCORD_WEBHOOK` for Discord posts. **`BIBWATCH_FEED_TOKEN` is required on Cloud Agents** (`state/feed-token` is gitignored and will not be in the clone)
+5. Secrets: optional `BIBWATCH_DISCORD_WEBHOOK` for Discord posts. The feed token comes from `BIBWATCH_FEED_TOKEN`, else `state/feed-token`, else the single folder under `bibwatch-feed/docs/feeds/`
 6. Public feed checkout via `BIBWATCH_FEED` or `--feed-root` (sibling `bibwatch-feed` if present)
 
 ## Steps
@@ -55,4 +55,4 @@ Daily scheduled runs: see `AUTOMATION.md`. On the Automation form, do not leave 
 - Use DeepL or any external translation API
 - Expose watch theme names in commit messages or RSS categories
 - Print or commit the Discord webhook URL
-- Create a new feed token (always use `BIBWATCH_FEED_TOKEN`)
+- Create a new feed token (never run `bibwatch init` on the real data repo)
