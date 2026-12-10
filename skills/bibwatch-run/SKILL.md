@@ -41,7 +41,7 @@ Daily scheduled runs: see `AUTOMATION.md` (Claude scheduled task in the bibwatch
          日本語の要旨。
    ```
 
-   Then the daily backlog pick (one important unchecked paper from the past year):
+   Then the daily backlog pick (one important unchecked paper from the past year). mizuy asked for this every day, so do it in the daily run even if the scheduled prompt does not list it, and even when there are no new papers:
 
    ```bash
    uv run bibwatch backlog next          # JSON: id, title, abstract, needs_translation
