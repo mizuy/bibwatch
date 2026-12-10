@@ -1,6 +1,6 @@
 # Bibwatch
 
-研究テーマを watch し、新着論文を enrich（雑誌・所属・国）→ abstract 訳 → **RSS** で配信する CLI。
+研究テーマを watch し、新着論文を enrich（雑誌・所属・国）→ abstract 訳 → **RSS** で配信し、**Discord** にも新着を投稿する CLI（`bibwatch notify`、[AUTOMATION.md](AUTOMATION.md#discord-通知)）。
 
 **Bibliome とは完全独立。** ロジックはこの public repo、設定は private **`bibwatch-data`**、RSS は public **`bibwatch-feed`**。
 
@@ -77,17 +77,15 @@ Pages を付ける前でも raw で購読できる。
 
 watch 名は RSS アイテムに出しません。`journals.yaml` がある場合、指定誌を **priority.xml** に出し、`all.xml` では指定誌を先に並べます（他誌も残す）。追加の名前付き feed は `feeds.yaml` で定義します（watch の絞り込み・別ジャーナル表・`listed_only`）。
 
-## Cursor Automation
+## 定期実行（Claude）
 
-要旨訳はエージェントが行うので、定期実行は [Cursor Automations](https://cursor.com/automations)（cron）。GitHub Actions だけでは足りない。
+要旨訳はエージェントが行うので、定期実行は claude.ai の bibwatch プロジェクトの定期実行（毎日 06:43 JST）。GitHub Actions だけでは足りない。
 
-- Repository: Scheduled の初期値は No repository。`mizuy/bibwatch` / `bibwatch-data` / `bibwatch-feed` の 3 つを選ぶ（画面が Environment を要求したら、先に同じ 3 つで Environment を作る）
-- cron: `0 22 * * *` UTC（日本時間 07:00）
-- Secrets: **`BIBWATCH_FEED_TOKEN` 必須**（`state/feed-token` は gitignore）。`NCBI_API_KEY` 任意
-- 実行: `uv run bibwatch run` → 新規要旨を日本語訳 → `translate apply` → `publish`
+- クラウド環境 `bibwatch`（PubMed・arXiv・OpenAlex・Discord を通す）
+- 実行: `bibwatch run` → 新規要旨を日本語訳 → `translate apply` → `publish` → `notify`（Discord）
 - push: 変更があれば **両 repo の `main`**（Pages は feed の `main` / `/docs`）
 
-手順と貼り付け用プロンプト: [`AUTOMATION.md`](AUTOMATION.md)。Skill: `skills/bibwatch-run/SKILL.md`
+手順とプロンプト: [`AUTOMATION.md`](AUTOMATION.md)。Skill: `skills/bibwatch-run/SKILL.md`
 
 ## Env
 
@@ -95,7 +93,8 @@ watch 名は RSS アイテムに出しません。`journals.yaml` がある場�
 |----------|---------|
 | `BIBWATCH_DATA` | data ルート（未設定時 cwd） |
 | `BIBWATCH_FEED` | public `bibwatch-feed` checkout（`docs/feeds/<UUID>/all.xml` を書く） |
-| `BIBWATCH_FEED_TOKEN` | feed UUID（未設定時 `state/feed-token`） |
+| `BIBWATCH_FEED_TOKEN` | feed UUID（未設定時 `state/feed-token`、なければ `bibwatch-feed/docs/feeds/` のフォルダ名） |
+| `BIBWATCH_DISCORD_WEBHOOK` | `bibwatch notify` の投稿先（任意・秘密） |
 | `NCBI_API_KEY` | PubMed enrich（任意） |
 
 ## Layout (bibwatch-data)

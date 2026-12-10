@@ -67,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
     p_pub.add_argument("--max-items", type=int, default=None)
     p_pub.add_argument("--site-base", default=None)
 
+    p_notify = sub.add_parser("notify", help="Post papers not yet notified to Discord (BIBWATCH_DISCORD_WEBHOOK)")
+    p_notify.add_argument("--dry-run", action="store_true", help="Count what would be posted; send and record nothing")
+    p_notify.add_argument("--max", type=int, default=30, help="Most papers per run; the rest are recorded as skipped")
+
     sub.add_parser("doctor", help="Validate data dir and RSS output")
 
     args = parser.parse_args(argv)
@@ -148,6 +152,13 @@ def main(argv: list[str] | None = None) -> int:
             )
             for path in feed_paths or ([feed_path] if feed_path else []):
                 print(f"feed: {path}")
+            return 0
+
+        if args.command == "notify":
+            from bibwatch.notify import notify_discord
+
+            result = notify_discord(data, dry_run=args.dry_run, max_papers=args.max)
+            print(f"notify: {result.message} (sent {result.sent}, skipped {result.skipped}, baseline {result.baseline})")
             return 0
 
         if args.command == "doctor":

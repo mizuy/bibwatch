@@ -36,3 +36,14 @@ def test_init_and_run_empty(tmp_path: Path):
 
     issues = run_doctor(tmp_path, feed_root=feed_repo)
     assert issues == []
+
+
+def test_feed_token_from_public_feed_checkout(tmp_path, monkeypatch):
+    from bibwatch.paths import feed_token
+
+    monkeypatch.delenv("BIBWATCH_FEED_TOKEN", raising=False)
+    monkeypatch.delenv("BIBWATCH_FEED", raising=False)
+    data = tmp_path / "bibwatch-data"
+    (data / "state").mkdir(parents=True)
+    (tmp_path / "bibwatch-feed" / "docs" / "feeds" / "abc-token").mkdir(parents=True)
+    assert feed_token(data) == "abc-token"
