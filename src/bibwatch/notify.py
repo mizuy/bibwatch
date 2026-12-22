@@ -24,6 +24,9 @@ JST = timezone(timedelta(hours=9))
 # Discord limits: 10 embeds per message, 6000 chars across embeds, 4096 per description.
 MAX_EMBEDS = 10
 MAX_MESSAGE_CHARS = 5500
+# Discord has also refused a ~10.7 KB message with HTTP 413 (9.5 KB passed). Japanese
+# text is 3 bytes per character, so cap the UTF-8 size too.
+MAX_MESSAGE_BYTES = 8000
 MAX_TITLE = 256
 MAX_ABSTRACT = 1500
 DEFAULT_MAX_PAPERS = 30
@@ -143,23 +146,34 @@ def _embed_size(embed: dict[str, Any]) -> int:
     )
 
 
+def _embed_bytes(embed: dict[str, Any]) -> int:
+    return len(json.dumps(embed, ensure_ascii=False).encode("utf-8"))
+
+
 def batch_embeds(embeds: list[tuple[str, dict[str, Any]]]) -> list[list[tuple[str, dict[str, Any]]]]:
     batches: list[list[tuple[str, dict[str, Any]]]] = []
     cur: list[tuple[str, dict[str, Any]]] = []
-    size = 0
+    size = nbytes = 0
     for item in embeds:
-        n = _embed_size(item[1])
-        if cur and (len(cur) >= MAX_EMBEDS or size + n > MAX_MESSAGE_CHARS):
+        n, b = _embed_size(item[1]), _embed_bytes(item[1])
+        if cur and (
+            len(cur) >= MAX_EMBEDS or size + n > MAX_MESSAGE_CHARS or nbytes + b > MAX_MESSAGE_BYTES
+        ):
             batches.append(cur)
-            cur, size = [], 0
+            cur, size, nbytes = [], 0, 0
         cur.append(item)
         size += n
+        nbytes += b
     if cur:
         batches.append(cur)
     return batches
 
 
 Poster = Callable[[dict[str, Any]], None]
+
+
+class MessageTooLarge(RuntimeError):
+    """Discord refused the message with HTTP 413."""
 
 
 def discord_poster(webhook_url: str, *, client: httpx.Client | None = None) -> Poster:
@@ -177,7 +191,8 @@ def discord_poster(webhook_url: str, *, client: httpx.Client | None = None) -> P
                 continue
             if resp.status_code >= 400:
                 # Do not echo the webhook URL (it is a secret).
-                raise RuntimeError(f"Discord webhook returned HTTP {resp.status_code}: {resp.text[:200]}")
+                error = MessageTooLarge if resp.status_code == 413 else RuntimeError
+                raise error(f"Discord webhook returned HTTP {resp.status_code}: {resp.text[:200]}")
             return
         raise RuntimeError("Discord webhook kept rate-limiting (HTTP 429)")
 
@@ -240,8 +255,17 @@ def notify_discord(
     poster({"content": header, "allowed_mentions": {"parse": []}})
 
     sent = 0
-    for batch in batch_embeds([(c.paper.id, build_embed(c)) for c in to_send]):
-        poster({"embeds": [e for _, e in batch], "allowed_mentions": {"parse": []}})
+    queue = batch_embeds([(c.paper.id, build_embed(c)) for c in to_send])
+    while queue:
+        batch = queue.pop(0)
+        try:
+            poster({"embeds": [e for _, e in batch], "allowed_mentions": {"parse": []}})
+        except MessageTooLarge:
+            if len(batch) == 1:
+                raise
+            mid = len(batch) // 2
+            queue[:0] = [batch[:mid], batch[mid:]]
+            continue
         mark_notified(root, [pid for pid, _ in batch])
         sent += len(batch)
         time.sleep(0.5)
