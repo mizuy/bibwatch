@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,7 @@ from bibwatch.notify import (
     Candidate,
     discord_poster,
     load_notified,
+    MessageTooLarge,
     notify_discord,
 )
 from bibwatch.store import save_paper
@@ -103,6 +105,58 @@ def test_batches_respect_discord_limits():
     assert all(sum(len(e["description"]) for _, e in b) <= 5500 for b in batches)
     assert sum(len(b) for b in batches) == 12
     assert len(build_embed(big)["description"]) < 1700
+
+
+def test_batches_cap_utf8_bytes():
+    # Four Japanese abstracts of this size (about 10.7 KB together) got HTTP 413.
+    embeds = [(str(i), build_embed(Candidate(paper=_paper(f"pmid:{i}", ja="あ" * 850)))) for i in range(4)]
+    batches = batch_embeds(embeds)
+    assert len(batches) == 2
+    for b in batches:
+        body = json.dumps({"embeds": [e for _, e in b]}, ensure_ascii=False).encode("utf-8")
+        assert len(body) <= 8200
+
+
+def test_too_large_message_is_split_and_each_paper_sent_once(tmp_path):
+    root = _root(tmp_path)
+    notify_discord(root, poster=lambda _p: None)
+    for i in range(5):
+        save_paper(root, _paper(f"pmid:{i}"))
+    headers, sent = [], []
+
+    def poster(payload):
+        if "content" in payload:
+            headers.append(payload)
+            return
+        if len(payload["embeds"]) > 2:
+            raise MessageTooLarge("HTTP 413")
+        sent.extend(e["title"] for e in payload["embeds"])
+
+    assert notify_discord(root, poster=poster).sent == 5
+    assert len(headers) == 1
+    assert sorted(sent) == [f"Paper pmid:{i}" for i in range(5)]
+    assert len(load_notified(root)) == 5
+
+
+def test_single_too_large_paper_stays_pending(tmp_path):
+    root = _root(tmp_path)
+    notify_discord(root, poster=lambda _p: None)
+    save_paper(root, _paper("pmid:1"))
+
+    def poster(payload):
+        if "embeds" in payload:
+            raise MessageTooLarge("HTTP 413")
+
+    with pytest.raises(MessageTooLarge):
+        notify_discord(root, poster=poster)
+    assert load_notified(root) == set()
+
+
+def test_poster_raises_too_large_on_413():
+    client = httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(413, json={"code": 40005})))
+    with pytest.raises(MessageTooLarge) as exc:
+        discord_poster("https://discord.invalid/hook", client=client)({"content": "x"})
+    assert "discord.invalid" not in str(exc.value)
 
 
 def test_poster_retries_on_429():
